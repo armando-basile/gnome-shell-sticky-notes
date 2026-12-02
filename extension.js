@@ -507,8 +507,9 @@ class Note {
             height: data.h,
         });
         this._applyColour();
+        this.applyFont();
 
-        // Header: [colour][new]  drag area  [delete]
+        // Header: [colour][font][new][title]  drag area  [delete]
         const header = new St.BoxLayout({style_class: 'sticky-note-header', x_expand: true});
 
         const colourBtn = this._button('color-select-symbolic', 'Change colour');
@@ -519,6 +520,11 @@ class Note {
 
         const titleBtn = this._button('document-edit-symbolic', 'Set title');
         titleBtn.connect('clicked', () => this._editTitle());
+
+        const fontBtn = this._button('font-x-generic-symbolic', 'Switch between monospace and normal font');
+        fontBtn.connect('clicked', () => {
+            this._manager.monospace = !this._manager.monospace;
+        });
 
         const dragArea = new St.BoxLayout({
             style_class: 'sticky-note-drag',
@@ -543,6 +549,7 @@ class Note {
         this._deleteBtn.connect('clicked', () => this._onDelete());
 
         header.add_child(colourBtn);
+        header.add_child(fontBtn);
         header.add_child(newBtn);
         header.add_child(titleBtn);
         header.add_child(dragArea);
@@ -1250,6 +1257,13 @@ class Note {
         this.focus(line);
     }
 
+    applyFont() {
+        if (this._manager.monospace)
+            this.actor.add_style_class_name('monospace');
+        else
+            this.actor.remove_style_class_name('monospace');
+    }
+
     _button(iconName, label) {
         return new St.Button({
             style_class: 'sticky-note-button',
@@ -1653,6 +1667,12 @@ export default class StickyNotesExtension extends Extension {
         this._connect(global.stage, 'notify::key-focus', () => this._onKeyFocusChanged());
         this._connect(this._settings, 'changed::zoom-on-edit', () => this._onZoomSettingChanged());
         this._connect(this._settings, 'changed::keep-on-top', () => this._placeLayer());
+        this._connect(this._settings, 'changed::monospace-font', () => {
+            for (const note of this._notes.values()) {
+                note.applyFont();
+                note._syncTextHeight();
+            }
+        });
         // Windows opened, raised or lowered move the desktop layer's place.
         this._connect(global.display, 'restacked', () => this._restackDesktopLayer());
         this._windowOwner = {};
@@ -1868,6 +1888,14 @@ export default class StickyNotesExtension extends Extension {
 
     set keepOnTop(value) {
         this._settings.set_boolean('keep-on-top', value);
+    }
+
+    get monospace() {
+        return this._settings.get_boolean('monospace-font');
+    }
+
+    set monospace(value) {
+        this._settings.set_boolean('monospace-font', value);
     }
 
     get zoomOnEdit() {

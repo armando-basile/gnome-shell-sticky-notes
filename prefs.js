@@ -170,6 +170,13 @@ export default class StickyNotesPreferences extends ExtensionPreferences {
         });
         settings.bind('keep-on-top', onTop, 'active', Gio.SettingsBindFlags.DEFAULT);
         display.add(onTop);
+
+        const mono = new Adw.SwitchRow({
+            title: 'Monospace font',
+            subtitle: 'Use a monospace font for note text. Also switched by the font button on each note',
+        });
+        settings.bind('monospace-font', mono, 'active', Gio.SettingsBindFlags.DEFAULT);
+        display.add(mono);
         page.add(display);
 
         const snapping = new Adw.PreferencesGroup({
