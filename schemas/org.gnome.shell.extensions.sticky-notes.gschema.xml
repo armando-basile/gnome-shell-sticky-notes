@@ -15,7 +15,7 @@
     </key>
     <key name="monospace-font" type="b">
       <default>true</default>
-      <summary>Use a monospace font for note text; off uses the normal interface font</summary>
+      <summary>Monospace font for new notes and for notes that have no font of their own; off uses the normal interface font</summary>
     </key>
     <key name="keep-on-top" type="b">
       <default>true</default>

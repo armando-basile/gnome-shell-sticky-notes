@@ -246,13 +246,13 @@ function setActorCursor(actor, ...names) {
 
 // ---------------------------------------------------------------- storage
 
-// The notes themselves (title, text, colour) are kept in notes.json, in a folder
+// The notes themselves (title, text, colour, font) are kept in notes.json, in a folder
 // that may be shared between computers by a sync tool (Syncthing, Nextcloud
 // and the like). Everything about how they're laid out on this computer's
 // screens (positions, sizes, stacking, shown or hidden) is kept beside it in
 // a layout.json that always stays local.
 
-const SHARED_FIELDS = ['id', 'title', 'text', 'colour', 'modified'];
+const SHARED_FIELDS = ['id', 'title', 'text', 'colour', 'monospace', 'modified'];
 // Copies a sync tool leaves when two computers changed notes.json at once:
 // Syncthing's notes.sync-conflict-….json, Nextcloud's and Dropbox's
 // 'notes (… conflicted copy …).json'.
@@ -522,9 +522,7 @@ class Note {
         titleBtn.connect('clicked', () => this._editTitle());
 
         const fontBtn = this._button('font-x-generic-symbolic', 'Switch between monospace and normal font');
-        fontBtn.connect('clicked', () => {
-            this._manager.monospace = !this._manager.monospace;
-        });
+        fontBtn.connect('clicked', () => this._toggleFont());
 
         const dragArea = new St.BoxLayout({
             style_class: 'sticky-note-drag',
@@ -1257,11 +1255,20 @@ class Note {
         this.focus(line);
     }
 
+    // A note without its own choice follows the "Monospace font" setting.
     applyFont() {
-        if (this._manager.monospace)
+        if (this.data.monospace ?? this._manager.monospace)
             this.actor.add_style_class_name('monospace');
         else
             this.actor.remove_style_class_name('monospace');
+    }
+
+    _toggleFont() {
+        this.data.monospace = !(this.data.monospace ?? this._manager.monospace);
+        this.data.modified = Date.now();
+        this.applyFont();
+        this._syncTextHeight();
+        this._manager.scheduleSave();
     }
 
     _button(iconName, label) {
@@ -1426,12 +1433,15 @@ class Note {
         this._manager.scheduleSave();
     }
 
-    // Take the text and colour from a newer copy of the note (from another
-    // computer), keeping the cursor where it was if it's being edited.
-    setContent({title, text, colour, modified}) {
+    // Take the text, colour and font from a newer copy of the note (from
+    // another computer), keeping the cursor where it was if it's being edited.
+    setContent({title, text, colour, monospace, modified}) {
         this.data.modified = modified;
         this.data.colour = colour;
         this._applyColour();
+        this.data.monospace = monospace;
+        this.applyFont();
+        this._syncTextHeight();
         if (title !== this.data.title) {
             this.data.title = title;
             this._syncTitle();
@@ -1991,6 +2001,7 @@ export default class StickyNotesExtension extends Extension {
             w: DEFAULT_W,
             h: DEFAULT_H,
             colour,
+            monospace: this.monospace,
             text: '',
             modified: Date.now(),
         };

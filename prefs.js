@@ -173,7 +173,7 @@ export default class StickyNotesPreferences extends ExtensionPreferences {
 
         const mono = new Adw.SwitchRow({
             title: 'Monospace font',
-            subtitle: 'Use a monospace font for note text. Also switched by the font button on each note',
+            subtitle: 'Font for new notes, and for notes whose font button was never used. Each note has its own font button',
         });
         settings.bind('monospace-font', mono, 'active', Gio.SettingsBindFlags.DEFAULT);
         display.add(mono);
