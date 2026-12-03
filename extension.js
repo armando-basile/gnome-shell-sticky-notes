@@ -57,10 +57,14 @@ function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(v, hi));
 }
 
+function monitorWorkAreas() {
+    return Main.layoutManager.monitors.map((_, i) => Main.layoutManager.getWorkAreaForMonitor(i));
+}
+
 function fitNoteToWorkAreas(note, areas) {
     let bestVisible = 0;
     let bestDistance = Infinity;
-    let bestX = note.x, bestY = note.y;
+    let best = null;
     for (const area of areas) {
         const x = clamp(note.x, area.x, area.x + area.width - note.w);
         const y = clamp(note.y, area.y, area.y + area.height - note.h);
@@ -69,12 +73,11 @@ function fitNoteToWorkAreas(note, areas) {
         if (visible > bestVisible || (visible === bestVisible && distance < bestDistance)) {
             bestVisible = visible;
             bestDistance = distance;
-            bestX = x;
-            bestY = y;
+            best = {x, y, w: Math.min(note.w, area.width), h: Math.min(note.h, area.height)};
         }
     }
-    note.x = bestX;
-    note.y = bestY;
+    if (best)
+        Object.assign(note, best);
 }
 
 function bounds(rects) {
@@ -560,7 +563,11 @@ class Note {
         this._syncTitle();
         setActorCursor(dragArea, 'MOVE', 'GRAB', 'FLEUR');
         this._makeDraggable(dragArea, (dx, dy, s) => {
-            this.actor.set_position(s.x + dx, s.y + dy);
+            const areas = monitorWorkAreas();
+            const px = s.px + dx, py = s.py + dy;
+            const target = areas.find(a => px >= a.x && px < a.x + a.width &&
+                py >= a.y && py < a.y + a.height);
+            this._fitGeometry({x: s.x + dx, y: s.y + dy, w: s.w, h: s.h}, target ? [target] : areas);
         }, false);
 
         this._deleteBtn = this._button('window-close-symbolic', 'Delete note');
@@ -1418,23 +1425,17 @@ class Note {
         this._manager.scheduleSave();
     }
 
+    _fitGeometry(rect, areas) {
+        fitNoteToWorkAreas(rect, areas);
+        this.actor.set_size(rect.w, rect.h);
+        this.actor.set_position(rect.x, rect.y);
+    }
+
     clampToScreen() {
-        if (this._zoomed)
-            return;
-        // Keep at least the header reachable on some monitor.
-        const [w] = this.actor.get_size();
-        const {x, y} = this.actor;
-        const monitors = Main.layoutManager.monitors;
-        const onScreen = monitors.some(m =>
-            x + w > m.x + 40 && x < m.x + m.width - 40 &&
-            y >= m.y && y < m.y + m.height - 40);
-        if (onScreen)
-            return;
-        const m = Main.layoutManager.primaryMonitor;
-        const panelH = Main.panel.height ?? 0;
-        this.actor.set_position(
-            Math.min(Math.max(x, m.x), m.x + m.width - w),
-            Math.min(Math.max(y, m.y + panelH), m.y + m.height - MIN_H));
+        if (!this._zoomed) {
+            const [w, h] = this.actor.get_size();
+            this._fitGeometry({x: this.actor.x, y: this.actor.y, w, h}, monitorWorkAreas());
+        }
     }
 
     _applyColour() {
@@ -1673,8 +1674,7 @@ export default class StickyNotesExtension extends Extension {
         this._layerOnTop = null;
         this._placeLayer();
 
-        const areas = Main.layoutManager.monitors.map((_, i) =>
-            Main.layoutManager.getWorkAreaForMonitor(i));
+        const areas = monitorWorkAreas();
         for (const data of this._state.notes)
             this._addNote(data, areas);
 
@@ -2617,19 +2617,16 @@ export default class StickyNotesExtension extends Extension {
         this._saveNow();
     }
 
-    _addNote(data, restoreAreas = null) {
+    _addNote(data, areas = monitorWorkAreas()) {
         data.id ??= GLib.uuid_string_random();
         data.w = Math.max(MIN_W, data.w ?? DEFAULT_W);
         data.h = Math.max(MIN_H, data.h ?? DEFAULT_H);
         if (data.x == null || data.y == null)
             Object.assign(data, this._freeSpot(data.w, data.h, null));
-        else if (restoreAreas)
-            fitNoteToWorkAreas(data, restoreAreas);
+        fitNoteToWorkAreas(data, areas);
         const note = new Note(this, data);
         this._layer.add_child(note.actor);
         Main.layoutManager.trackChrome(note.actor, {trackFullscreen: true});
-        if (!restoreAreas)
-            note.clampToScreen();
         this._notes.set(data.id, note);
         return note;
     }
