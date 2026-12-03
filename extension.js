@@ -57,6 +57,26 @@ function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(v, hi));
 }
 
+function fitNoteToWorkAreas(note, areas) {
+    let bestVisible = 0;
+    let bestDistance = Infinity;
+    let bestX = note.x, bestY = note.y;
+    for (const area of areas) {
+        const x = clamp(note.x, area.x, area.x + area.width - note.w);
+        const y = clamp(note.y, area.y, area.y + area.height - note.h);
+        const visible = Math.min(note.w, area.width) * Math.min(note.h, area.height);
+        const distance = (x - note.x) ** 2 + (y - note.y) ** 2;
+        if (visible > bestVisible || (visible === bestVisible && distance < bestDistance)) {
+            bestVisible = visible;
+            bestDistance = distance;
+            bestX = x;
+            bestY = y;
+        }
+    }
+    note.x = bestX;
+    note.y = bestY;
+}
+
 function bounds(rects) {
     const x = Math.min(...rects.map(r => r.x));
     const y = Math.min(...rects.map(r => r.y));
@@ -1653,8 +1673,10 @@ export default class StickyNotesExtension extends Extension {
         this._layerOnTop = null;
         this._placeLayer();
 
+        const areas = Main.layoutManager.monitors.map((_, i) =>
+            Main.layoutManager.getWorkAreaForMonitor(i));
         for (const data of this._state.notes)
-            this._addNote(data);
+            this._addNote(data, areas);
 
         this._indicator = new Indicator(this);
         Main.panel.addToStatusArea(this.uuid, this._indicator);
@@ -2595,16 +2617,19 @@ export default class StickyNotesExtension extends Extension {
         this._saveNow();
     }
 
-    _addNote(data) {
+    _addNote(data, restoreAreas = null) {
         data.id ??= GLib.uuid_string_random();
         data.w = Math.max(MIN_W, data.w ?? DEFAULT_W);
         data.h = Math.max(MIN_H, data.h ?? DEFAULT_H);
         if (data.x == null || data.y == null)
             Object.assign(data, this._freeSpot(data.w, data.h, null));
+        else if (restoreAreas)
+            fitNoteToWorkAreas(data, restoreAreas);
         const note = new Note(this, data);
         this._layer.add_child(note.actor);
         Main.layoutManager.trackChrome(note.actor, {trackFullscreen: true});
-        note.clampToScreen();
+        if (!restoreAreas)
+            note.clampToScreen();
         this._notes.set(data.id, note);
         return note;
     }
