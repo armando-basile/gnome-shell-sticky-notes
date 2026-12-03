@@ -31,7 +31,7 @@ In **Preferences → Storage**, choose a folder that a sync tool keeps in step b
 
 ## Install
 
-Download `sticky-notes.shell-extension.zip` from the [latest release](https://github.com/runnylogan/gnome-shell-sticky-notes/releases/latest), then:
+Download `sticky-notes.shell-extension.zip` from the [latest release](https://github.com/armando-basile/gnome-shell-sticky-notes/releases/latest), then:
 
 ```bash
 gnome-extensions install --force sticky-notes.shell-extension.zip
@@ -46,9 +46,9 @@ gnome-extensions enable sticky-notes@runnylogan
 ## Install from source
 
 ```bash
-git clone https://github.com/runnylogan/gnome-shell-sticky-notes.git
+git clone https://github.com/armando-basile/gnome-shell-sticky-notes.git
 cd gnome-shell-sticky-notes
-gnome-extensions pack --force --extra-source=markdown.js --extra-source=prefs.js --extra-source=icons
+gnome-extensions pack --force --extra-source=markdown.js --extra-source=icons --extra-source=LICENSE
 gnome-extensions install --force sticky-notes@runnylogan.shell-extension.zip
 ```
 
